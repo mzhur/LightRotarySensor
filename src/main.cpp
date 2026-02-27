@@ -1,3 +1,14 @@
+// 233 // Выключатель у кровати в спальне моя сторона
+// 234 // Выключатель у кровати в спальне сторона Инны
+// 235 // Выключатель у входа в спальне
+// 236  // Выключатель в гостинной над столом
+// 238 // Выключатель в гостинная у входа
+// 239 // Выключатель над столешницей
+// 240 // Выключатель детская у входа
+// 241 // Выключатель детская кровать
+// 237 // Выключатель в ванной (c датчиком движения)
+
+#define ID 239
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <SPI.h>
@@ -17,26 +28,24 @@
 #define ETH_RESET_PIN 9 //для выключателя 234 нужно заменить на 5
 #define COMMON_GROUND
 #define BACKLIGHT_PORT 7031
+#define IP_END_BYTE ID
+#define STR(x)
+#define SENSOR_CONFIG_TOPIC "homeassistant/sensor" STR(ID) "/config"
+#define SETUP_TOPIC0 "englishmile/sensors/" STR(ID) "/master"
+#define SETUP_TOPIC1 "englishmile/sensors/" STR(ID) "/slave"
+#define SETUP_TOPIC2 "englishmile/light/" STR(ID) "/set"
+#define MQTT_NAME "englishmile-light-sensor" STR(ID)
+#define BASIC_CONFIG_TOPIC "homeassistant/light/" STR(ID) "/config"
+#define LIGHT_CONFIG_TOPIC "englishmile/light/" STR(ID)
+#define BACKLIGHT_NAME "backlight " STR(ID)
+#define BACKLIGHT_INIT "{'~':'englishmile/light/" STR(ID) "','name':'Backlight " STR(ID) "','cmd_t':'~/set','schema':'json','brightness':true,'color_mode':true,'supported_color_modes':['rgb'],'retain':true}"
 //#define ROTARY_BACKLIGHT
-//#define IP_END_BYTE 233 // Выключатель у кровати в спальне моя сторона
-//#define IP_END_BYTE 234 // Выключатель у кровати в спальне сторона Инны
-#define IP_END_BYTE 235 // Выключатель у входа в спальне
-//#define IP_END_BYTE 236  // Выключатель в гостинной над столом
-
-// Подключение датчика движения для IP 237
-//#define IP_END_BYTE 237 // Выключатель в ванной
-//#define PIN_IR 5
-//
-
-//#define IP_END_BYTE 238 // Выключатель в гостинная у входа
-//#define IP_END_BYTE 239 // Выключатель над столешницей
-//#define IP_END_BYTE 240 // Выключатель детская у входа
-#define SETUP_TOPIC0 "englishmile/sensors/235/master"
-#define SETUP_TOPIC1 "englishmile/sensors/235/slave"
-// Управление подсветкой
-#define SETUP_TOPIC2 "englishmile/light/235/set"
-
-#define MQTT_NAME "englishmile-light-sensor-235"
+//#define PIN_IR 5 // Подключение датчика движения для IP 237
+#ifdef PIN_IR
+#define MOTION_SENSOR_NAME STR(ID) " motion"
+#define MOTION_SENSOR_INIT "{'~':'englishmile/sensor/" STR(ID) "','name':'" MOTION_SENSOR_NAME "','state_topic':" MOTION_SENSOR_TOPIC "}"
+#define MOTION_SENSOR_TOPIC "englishmile/motion/" STR(ID) "/state"
+#endif
 #define MAXIMUM_JSON_LEN 80 
 #define DEBOUNCE 50
 #define LONGCLICK 350
@@ -77,7 +86,6 @@ unsigned long pooling = 0;
 void serviceEncoderInterrupt() {
   int signalA = !digitalRead(PIN_SIGNAL_A);
   int signalB = !digitalRead(PIN_SIGNAL_B);
-
   int encoded = (signalB << 1) | signalA;  // converting the 2 pin value to single number
   int sum  = (lastEncoded << 2) | encoded; // adding it to the previous encoded value
 if (DIRECTION) {
@@ -173,28 +181,40 @@ void mqtt_setup_connect(){
   mqtt.subscribe(SETUP_TOPIC0);
   mqtt.subscribe(SETUP_TOPIC1);
   mqtt.subscribe(SETUP_TOPIC2);
-  #ifdef DATA_PIN
-  //'homeassistant/light/237/config' -m '{"~": "englishmile/light/237", "object_id": "backlight_237", "name": "backlight_237", "brightness_scale": 255, "cmd_t": "~/set", "schema": "json", "brightness": true, "color_mode": true, "enabled_by_default": true, "retain": true, "supported_color_modes": ["rgb"]}'
-  String test_str;
-  json_message["~"] = "englishmile/light/235";
- // json_message["object_id"] = "bl_235";
-  json_message["name"] = "backlight_235";
- // json_message["brightness_scale"] = 255;
-  json_message["cmd_t"] = "~/set";
-  json_message["schema"] = "json";
-  json_message["brightness"] = true;
-  json_message["color_mode"] = true;
-  JsonArray arr = json_message.createNestedArray("supported_color_modes");
-  arr.add("rgb");
-  json_message["retain"] = true;
-  serializeJson(json_message, test_str);
-  char charBuf[test_str.length() + 1];
-  test_str.toCharArray(charBuf,test_str.length() + 1);
-  mqtt.publish("homeassistant/light/235/config", charBuf, true);  
-  json_message.clear();
+  #ifdef SERIAL_DEBUG
+  Serial.print(MQTT_NAME);
+  Serial.println(" mqtt connected....");
   #endif
+  
+  #ifdef DATA_PIN
+  //Arduino havh't enought memory for use homeassistant init lightconstruction. use macros for pre-shared json message
+  //String test_str;
+  //json_message["~"] = LIGHT_CONFIG_TOPIC;
+  //json_message["name"] = BACKLIGHT_NAME;
+  //json_message["cmd_t"] = "~/set";
+  //json_message["schema"] = "json";
+  //json_message["brightness"] = true;
+  //json_message["color_mode"] = true;
+  //JsonArray arr = json_message.createNestedArray("supported_color_modes");
+  //arr.add("rgb");
+  //json_message["retain"] = true;
+  //serializeJson(json_message, test_str);
+  //char charBuf[test_str.length() + 1];
+  //test_str.toCharArray(charBuf,test_str.length() + 1);
+  mqtt.publish(BASIC_CONFIG_TOPIC, BACKLIGHT_INIT, true);  
+  //json_message.clear();
+  #endif
+  #ifdef PIN_IR
+  mqtt.publish(SENSOR_CONFIG_TOPIC, MOTION_SENSOR_INIT, true);  
+  #endif
+
   }
   else {
+  #ifdef SERIAL_DEBUG
+  Serial.print(MQTT_NAME);
+  Serial.println(" mqtt connected....");
+  #endif
+  
   delay(1000);
   }
   }
@@ -379,6 +399,11 @@ void setup() {
   #ifdef DATA_PIN
   set_color(color1,color2,color3,lastBackLightBrightness);
   #endif
+  #ifdef SERIAL_DEBUG
+  Serial.print(IP_END_BYTE);
+  Serial.println(" setuped....");
+  #endif
+  
   delay(200);
  }
 
@@ -434,7 +459,7 @@ else{
 Serial.println("Change backlight: ");
 #endif
 #ifdef DATA_PIN
-#ifdef ROTARY_BACKLIGHT  
+#ifdef ROTARY_BACKLIGHT 
 if (((lastBackLightBrightness + increment) > 0) && ((lastBackLightBrightness + increment) <= 255)){
 lastBackLightBrightness = lastBackLightBrightness + increment;  
 }
