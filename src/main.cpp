@@ -66,15 +66,15 @@ Button2 buttonB = Button2(PIN_IR);
 Light light_main = Light();
 Light light_slave = Light();
 volatile int light_increment = 0; 
-volatile int lastEncoded = 0;
-volatile int startButton = 0;
+int lastEncoded = 0;
+//volatile int startButton = 0;
 #ifdef DATA_PIN
-volatile int lastBackLightBrightness = 3;
-volatile int color1 = 255;
-volatile int color2 = 255;
-volatile int color3 = 255;
+int lastBackLightBrightness = 3;
+int color1 = 255;
+int color2 = 255;
+int color3 = 255;
 #endif
-unsigned long pooling = 0;
+unsigned long polling = 0;
 unsigned long lastReconnectAttempt = 0;
 
 
@@ -109,7 +109,7 @@ FastLED.show();
 // Обработка нажатия кнопки
 void pressed(Button2& btn) {
     if (btn == buttonA) {
-    pooling = millis();
+    polling = millis();
     }
 }
 
@@ -128,15 +128,15 @@ void long_press() {
   }
   else{
   #ifdef LOG_TOPIC
-  mqtt.publish(LOG_TOPIC, "Cветильник 2 не настроен");
+  mqtt.publish(LOG_TOPIC, "Светильник 2 не настроен");
   #endif
   }
   json_message.clear();
 }
 
 void released(Button2& btn) {
-    if ((btn == buttonA) && (pooling > 0) && (btn.wasPressedFor() < LONGCLICK)) {
-    pooling = 0;
+    if ((btn == buttonA) && (polling > 0) && (btn.wasPressedFor() < LONGCLICK)) {
+    polling = 0;
     if (light_main.topicSet.length() > 0){
         char json_buf[128];
         light_main.Switch();
@@ -151,8 +151,8 @@ void released(Button2& btn) {
         json_message.clear();
       }
     }
-    else if ((btn == buttonA) && (pooling > 0) && (btn.wasPressedFor() >= LONGCLICK)) {
-    pooling = 0;
+    else if ((btn == buttonA) && (polling > 0) && (btn.wasPressedFor() >= LONGCLICK)) {
+    polling = 0;
     long_press();
   }
 }
@@ -166,8 +166,8 @@ void mqtt_setup_connect(){
   if (mqtt.connected()) {
   mqtt.subscribe(SETUP_TOPIC0);
   mqtt.subscribe(SETUP_TOPIC1);
-  mqtt.subscribe(SETUP_TOPIC2);
   #ifdef DATA_PIN
+  mqtt.subscribe(SETUP_TOPIC2);
   //'homeassistant/light/237/config' -m '{"~": "englishmile/light/237", "object_id": "backlight_237", "name": "backlight_237", "brightness_scale": 255, "cmd_t": "~/set", "schema": "json", "brightness": true, "color_mode": true, "enabled_by_default": true, "retain": true, "supported_color_modes": ["rgb"]}'
   {
   DynamicJsonDocument config_json(200);
@@ -256,7 +256,7 @@ if (err == DeserializationError::NoMemory) {
 }
 if (err) {
 #ifdef LOG_TOPIC
-  mqtt.publish(LOG_TOPIC, "Serelization Error");
+  mqtt.publish(LOG_TOPIC, "Serialization Error");
 #endif
   if (dyn_json) delete dyn_json;
   if (json_allocated) delete[] json_allocated;
@@ -288,8 +288,7 @@ mqtt.publish(LOG_TOPIC, "Invalid setup for main light");
 #endif
 }
 }
-
-if (strcmp(topic, SETUP_TOPIC1) == 0) { // Обработка топика SETUP1
+else if (strcmp(topic, SETUP_TOPIC1) == 0) { // Обработка топика SETUP1
 auto u_id = doc["light_id"].as<unsigned long>();
 auto set = doc["set_topic"].as<const char*>();
 auto state = doc["state_topic"].as<const char*>();
@@ -312,7 +311,7 @@ mqtt.publish(LOG_TOPIC, "Invalid setup for slave light");
 }
 }
 #ifdef DATA_PIN
-if (strcmp(topic, SETUP_TOPIC2) == 0) {
+else if (strcmp(topic, SETUP_TOPIC2) == 0) {
 auto state = doc["state"].as<const char*>();
 if (state != nullptr && strcmp(state, "ON") == 0) {
 if (!doc["color"]["g"].isNull()){
@@ -332,7 +331,7 @@ set_color(color1, color2, color3, 0);
 }
 }
 #endif
-if (light_main.topicState.length() > 0 && strcmp(topic, light_main.topicState.c_str()) == 0) { //обработка сообщения состояния для первого светильника
+else if (light_main.topicState.length() > 0 && strcmp(topic, light_main.topicState.c_str()) == 0) { //обработка сообщения состояния для первого светильника
 auto brightness = doc["brightness"].as<long>();
 auto state = doc["state"].as<const char*>();
 #ifdef LOG_TOPIC
@@ -340,7 +339,7 @@ mqtt.publish(LOG_TOPIC,"Получено состояние светильник
 #endif
 update_state(light_main, state, brightness);
 }
-if (light_slave.topicState.length() > 0 && strcmp(topic, light_slave.topicState.c_str()) == 0) { //обработка сообщения состояния для второго светильника
+else if (light_slave.topicState.length() > 0 && strcmp(topic, light_slave.topicState.c_str()) == 0) { //обработка сообщения состояния для второго светильника
   auto brightness = doc["brightness"].as<long>();
   auto state = doc["state"].as<const char*>();
 #ifdef LOG_TOPIC
@@ -514,8 +513,8 @@ buttonA.loop();
 buttonB.loop();
 #endif
 // Зажжем второй светильник, если кнопка зажата долго
-if ((pooling > 0) && ((millis()-pooling) > LONGCLICK)) {
-  pooling = 0;
+if ((polling > 0) && ((millis()-polling) > LONGCLICK)) {
+  polling = 0;
   long_press();
 }
 mqtt.loop();
